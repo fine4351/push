@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 16:10 JST / バージョン: 1.2.0（端末の種類をGASに送る）
+// 更新日時: 2026-11-29 17:25 JST / バージョン: 1.3.0（ボタンからの登録か自動更新かをGASに伝える）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -71,7 +71,7 @@ async function register() {
     setStatus("登録しています…");
     const token = await fetchToken();
     const oldToken = localStorage.getItem("pushToken");
-    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName });
+    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button" });
     if (!r.ok) {
       setStatus(r.error === "invalid_code"
         ? "招待コードが正しくないか、使えなくなっています。"
@@ -81,7 +81,9 @@ async function register() {
     localStorage.setItem("pushCode", code);
     localStorage.setItem("pushToken", token);
     showRegistered(true);
-    setStatus("登録しました。お知らせが届くのをお待ちください。", "ok");
+    setStatus(r.welcome
+      ? "登録しました。確認の通知を送りました。届いていれば設定は完了です。"
+      : "登録しました。お知らせが届くのをお待ちください。", "ok");
   } catch (e) {
     console.error(e);
     setStatus("エラーが発生しました：" + e.message, "ng");
@@ -116,7 +118,7 @@ async function refreshIfNeeded() {
   try {
     const token = await fetchToken();
     if (token !== oldToken) {
-      const r = await postGas({ action: "register", code, token, oldToken, device: deviceName });
+      const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "refresh" });
       if (!r.ok) return false;
       localStorage.setItem("pushToken", token);
     }
