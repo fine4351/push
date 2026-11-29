@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-30 07:30 JST / バージョン: 3.0.0（登録ページで選んだ「通知を受け取る条件」で絞り込んで表示。すべて表示に切り替え可）
+// 更新日時: 2026-11-30 07:40 JST / バージョン: 3.2.0（距離を出す場所を、アプリ設定シート → Firestore の status/vacancy から読む）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
 //   notices/{id}    … お知らせ本体（プッシュ通知管理GASが通知を送る直前に書き込む）
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
@@ -90,6 +90,7 @@ async function main() {
     vacancySheet_: () => null,
     getProp_: k => (k === "VACANCY_CHECKED" ? checkedJson : ""),
     Utilities,
+    venues_: () => { try { return JSON.parse((status && status.venuesJson) || "[]"); } catch (e) { return []; } },
   });
 
   let data = null;

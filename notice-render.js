@@ -1,11 +1,7 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.0.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.2.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
-  const { readVacancy_, vacancySheet_, getProp_, Utilities } = env;
-const VENUES = [
-  { name: '高知駅', lat: 33.5672, lng: 133.5434 },
-  { name: '中央公園', lat: 33.5601, lng: 133.5389 },
-];
+  const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
 function renderVacancy_(data) {
   const current = readVacancy_(vacancySheet_());
   const checked = JSON.parse(getProp_('VACANCY_CHECKED') || '{}');
@@ -180,7 +176,9 @@ function stayText_(block) {
 function venueText_(h) {
   const lat = Number(h.lat), lng = Number(h.lng);
   if (!lat || !lng) return '';
-  const parts = VENUES.map(v => {
+  const vs = venues_();
+  if (!vs.length) return '';
+  const parts = vs.map(v => {
     const r = 6371000, rad = Math.PI / 180;
     const dLat = (v.lat - lat) * rad, dLng = (v.lng - lng) * rad;
     const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(v.lat * rad) * Math.sin(dLng / 2) ** 2;
