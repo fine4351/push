@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 17:25 JST / バージョン: 1.3.0（ボタンからの登録か自動更新かをGASに伝える）
+// 更新日時: 2026-11-29 17:50 JST / バージョン: 1.5.0（最新のお知らせ欄はタイトル・届いた日時を出さず、「〇時点で空室あり（〇件）」をリンクにする）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -47,10 +47,24 @@ async function loadLatest() {
   try {
     const r = await postGas({ action: "latest", token, device: deviceName });
     if (!r.ok || !r.id) return;
+    // タイトル（見つけた時点の件数）と現在の件数が食い違って紛らわしいので、タイトルと届いた日時は出さない
     const a = $("latestLink");
+    const st = $("latestStatus");
     a.href = "notice.html?id=" + encodeURIComponent(r.id);
-    a.textContent = r.title || "お知らせ";
-    $("latestDate").textContent = r.date ? r.date + " に届いたお知らせ" : "";
+    if (r.checked && r.vacant > 0) {
+      a.textContent = "✅ " + r.checked + " 時点で空室あり（" + r.vacant + "件）";
+      st.textContent = "";
+      show("latestLink", true);
+    } else if (r.checked) {
+      // すべて売り切れ：開いても宿は出ないので、リンクにせず文言だけ出す
+      st.textContent = r.checked + " 時点で、空室のある宿はありません。新しい空室が出たらお知らせします。";
+      show("latestLink", false);
+    } else {
+      // 手動のお知らせなど
+      a.textContent = "お知らせを見る";
+      st.textContent = "";
+      show("latestLink", true);
+    }
     show("latestBox", true);
   } catch (e) {
     console.warn(e);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新日時: 2026-11-29 15:45 JST / バージョン: 1.1.0 -->
+<!-- 更新日時: 2026-11-29 17:55 JST / バージョン: 1.4.0（メッセージがないときはメッセージ欄を隠す） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -24,9 +24,12 @@
   .ok { color: #0F6E56; } .ng { color: #A32D2D; }
   ol { padding-left: 1.3em; margin: 8px 0 0; }
   .hidden { display: none; }
+  #statusBox:has(#status:empty) { display: none; }
   .latest-label { font-size: 13px; color: #888; }
-  #latestLink { display: block; font-size: 17px; font-weight: bold; color: #185FA5; margin: 4px 0; word-break: break-word; }
-  #latestDate { font-size: 13px; color: #888; }
+  #latestLink { display: block; font-size: 17px; font-weight: bold; color: #0F6E56; margin: 4px 0; word-break: break-word; }
+  #latestLink.hidden { display: none; }
+  #latestStatus { font-size: 14px; color: #555; }
+  #latestStatus:empty { display: none; }
 </style>
 </head>
 <body>
@@ -62,10 +65,10 @@
 <div id="latestBox" class="card hidden">
   <div class="latest-label">最新のお知らせ</div>
   <a id="latestLink" href="#"></a>
-  <div id="latestDate"></div>
+  <div id="latestStatus"></div>
 </div>
 
-<div class="card"><div id="status">読み込み中…</div></div>
+<div id="statusBox" class="card"><div id="status">読み込み中…</div></div>
 
 <script type="module" src="app.js"></script>
 </body>
