@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v2.1.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v2.2.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities } = env;
@@ -83,8 +83,7 @@ function renderVacancy_(data) {
   const allGone = shownTotal === 0
     ? `<div class="hotel">${latest ? esc_(latest) + ' 時点で、' : ''}このお知らせの宿はすべて売り切れになりました。</div>`
     : '';
-  return '<div class="ad">このページの予約リンク・宿の詳細リンクは広告（楽天アフィリエイト）です。</div>' +
-    allGone + blocks + '<div class="note">「今も空いているか」は15分ごとの定期検索（1時〜8時は停止）の結果です。' +
+  return allGone + blocks + '<div class="note">「今も空いているか」は15分ごとの定期検索（1時〜8時は停止）の結果です。' +
     '料金は楽天トラベルの最安プランの料金（泊まる人数分の合計）です。入湯税などが別にかかる場合があります。' +
     '最終的な空き状況・料金は予約ページでご確認ください。</div>';
 }
@@ -111,7 +110,7 @@ function latestChecked_(data) {
 function rakutenCredit_() {
   return '<div class="credit">' +
     '空室情報・料金は、楽天トラベルのデータ（楽天ウェブサービスのAPI）を使って取得しています。' +
-    'このページは楽天グループとは関係のない個人が運営しています。予約リンクには楽天アフィリエイトを利用しています。宿の予約・お問い合わせは楽天トラベルまたは各宿へお願いします。' +
+    'このページは楽天グループとは関係のない個人が運営しています。宿の予約・お問い合わせは楽天トラベルまたは各宿へお願いします。' +
     '<div class="badge">' +
     '<!-- Rakuten Web Services Attribution Snippet FROM HERE -->' +
     '<a href="https://developers.rakuten.com/" target="_blank">Supported by Rakuten Developers</a>' +
@@ -147,7 +146,7 @@ function perPersonText_(price, adults) {
 }
 
 function affUrl_(url) {
-  const AFFILIATE_ID = '5a210ff0.c1f00c86.5a210ff1.80973472';
+  const AFFILIATE_ID = '';   // アフィリエイトは使わない（使うときはここにIDを入れ、広告表示も戻す）
   const u = String(url || '');
   if (!AFFILIATE_ID || !u || u.indexOf('hb.afl.rakuten.co.jp') >= 0) return u;
   return 'https://hb.afl.rakuten.co.jp/hgc/' + AFFILIATE_ID + '/?pc=' + encodeURIComponent(u) + '&m=' + encodeURIComponent(u);

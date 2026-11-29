@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 23:45 JST / バージョン: 2.1.0（アフィリエイト対応の notice-render.js と組み合わせ）
+// 更新日時: 2026-11-29 23:50 JST / バージョン: 2.2.0（お知らせIDを表示しない。アフィリエイトなし）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
 //   notices/{id}    … お知らせ本体（プッシュ通知管理GASが通知を送る直前に書き込む）
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
@@ -101,7 +101,7 @@ async function main() {
   document.title = title;
   app.innerHTML =
     `<h1>${esc(title)}</h1>` +
-    '<div class="date">' + (date ? `送信：${esc(date)}　` : "") + `お知らせID：${esc(id)}</div>` +
+    (date ? `<div class="date">送信：${esc(date)}</div>` : "") +
     R.asOfBanner_(asOf, data ? R.latestChecked_(data) : "") +
     (data
       ? R.renderVacancy_(data) + R.rakutenCredit_()
