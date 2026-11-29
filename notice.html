@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- 更新日時: 2026-11-29 13:15 JST / バージョン: 1.0.0 -->
+<!-- 通知をタップしたときに開くページ。GASのお知らせ表示ページへ転送する -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お知らせ</title>
+</head>
+<body style="font-family:sans-serif;padding:24px">
+<p id="msg">お知らせを開いています…</p>
+<script type="module">
+import { GAS_URL } from "./config.js";
+const id = new URLSearchParams(location.search).get("id") || "";
+const url = GAS_URL + "?id=" + encodeURIComponent(id);
+document.getElementById("msg").innerHTML =
+  'お知らせを開いています…<br><a href="' + url + '">開かない場合はこちら</a>';
+location.replace(url);
+</script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<!-- 更新日時: 2026-11-29 13:15 JST / バージョン: 1.0.0 -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お知らせ通知の登録</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#D85A30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="お知らせ通知">
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 24px 20px; background: #faf7f5; color: #222; line-height: 1.7; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #eadfd8; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: 14px; margin-bottom: 6px; }
+  input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; letter-spacing: 2px; text-transform: uppercase; }
+  button { width: 100%; font-size: 17px; padding: 12px; border: none; border-radius: 8px; margin-top: 12px; cursor: pointer; }
+  .primary { background: #D85A30; color: #fff; }
+  .secondary { background: #eee; color: #444; }
+  button:disabled { opacity: .5; }
+  #status { font-size: 15px; white-space: pre-wrap; }
+  .ok { color: #0F6E56; } .ng { color: #A32D2D; }
+  ol { padding-left: 1.3em; margin: 8px 0 0; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<h1>お知らせ通知の登録</h1>
+
+<div id="iosGuide" class="card hidden">
+  <strong>iPhoneの方へ</strong>
+  <p>通知を受け取るには、先にホーム画面に追加してください。</p>
+  <ol>
+    <li>このページをSafariで開く（XやLINEの中のブラウザではなくSafari）</li>
+    <li>下の共有ボタン（□に↑）を押す</li>
+    <li>「ホーム画面に追加」を選ぶ</li>
+    <li>ホーム画面にできた「お知らせ通知」のアイコンから開き直す</li>
+  </ol>
+</div>
+
+<div id="unsupported" class="card hidden">
+  この端末・ブラウザでは通知を受け取れません。<br>
+  AndroidはChrome、iPhoneはiOS 16.4以降でホーム画面から開いてください。
+</div>
+
+<div id="registerBox" class="card hidden">
+  <label for="code">招待コード</label>
+  <input id="code" autocomplete="off" placeholder="例：ABCD2345">
+  <button id="btnRegister" class="primary">通知を受け取る</button>
+</div>
+
+<div id="registeredBox" class="card hidden">
+  <p class="ok">この端末は通知を受け取る設定になっています。</p>
+  <button id="btnUnregister" class="secondary">通知をやめる</button>
+</div>
+
+<div class="card"><div id="status">読み込み中…</div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

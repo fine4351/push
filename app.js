@@ -1,0 +1,139 @@
+// 更新日時: 2026-11-29 13:15 JST / バージョン: 1.0.0
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getMessaging, getToken, deleteToken, onMessage, isSupported }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
+import { firebaseConfig, VAPID_KEY, GAS_URL } from "./config.js";
+
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+const setStatus = (msg, cls = "") => { $("status").textContent = msg; $("status").className = cls; };
+
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+let messaging = null;
+let swReg = null;
+
+async function postGas(body) {
+  const res = await fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+async function fetchToken() {
+  return getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+}
+
+function showRegistered(on) {
+  show("registerBox", !on);
+  show("registeredBox", on);
+}
+
+async function register() {
+  const code = $("code").value.trim().toUpperCase();
+  if (!code) { setStatus("招待コードを入力してください。", "ng"); return; }
+  $("btnRegister").disabled = true;
+  try {
+    setStatus("通知の許可を確認しています…");
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      setStatus("通知が許可されませんでした。\n端末の設定でこのページ（アプリ）の通知を許可してから、もう一度お試しください。", "ng");
+      return;
+    }
+    setStatus("登録しています…");
+    const token = await fetchToken();
+    const oldToken = localStorage.getItem("pushToken");
+    const r = await postGas({ action: "register", code, token, oldToken });
+    if (!r.ok) {
+      setStatus(r.error === "invalid_code"
+        ? "招待コードが正しくないか、使えなくなっています。"
+        : "登録に失敗しました（" + r.error + "）", "ng");
+      return;
+    }
+    localStorage.setItem("pushCode", code);
+    localStorage.setItem("pushToken", token);
+    showRegistered(true);
+    setStatus("登録しました。お知らせが届くのをお待ちください。", "ok");
+  } catch (e) {
+    console.error(e);
+    setStatus("エラーが発生しました：" + e.message, "ng");
+  } finally {
+    $("btnRegister").disabled = false;
+  }
+}
+
+async function unregister() {
+  $("btnUnregister").disabled = true;
+  try {
+    const token = localStorage.getItem("pushToken");
+    try { await deleteToken(messaging); } catch (e) { console.warn(e); }
+    if (token) await postGas({ action: "unregister", token });
+    localStorage.removeItem("pushToken");
+    localStorage.removeItem("pushCode");
+    showRegistered(false);
+    setStatus("通知をやめました。また受け取りたいときは招待コードで登録してください。");
+  } catch (e) {
+    console.error(e);
+    setStatus("エラーが発生しました：" + e.message, "ng");
+  } finally {
+    $("btnUnregister").disabled = false;
+  }
+}
+
+// 登録済みならトークンが変わっていないか確認し、変わっていれば更新
+async function refreshIfNeeded() {
+  const code = localStorage.getItem("pushCode");
+  const oldToken = localStorage.getItem("pushToken");
+  if (!code || !oldToken || Notification.permission !== "granted") return false;
+  try {
+    const token = await fetchToken();
+    if (token !== oldToken) {
+      const r = await postGas({ action: "register", code, token, oldToken });
+      if (!r.ok) return false;
+      localStorage.setItem("pushToken", token);
+    }
+    return true;
+  } catch (e) {
+    console.warn(e);
+    return false;
+  }
+}
+
+async function main() {
+  if (isIOS && !isStandalone) {
+    show("iosGuide", true);
+    setStatus("ホーム画面に追加してから開いてください。");
+    return;
+  }
+  if (!("serviceWorker" in navigator) || !("Notification" in window) || !(await isSupported())) {
+    show("unsupported", true);
+    setStatus("");
+    return;
+  }
+
+  swReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js", { scope: "./" });
+  await navigator.serviceWorker.ready;
+  messaging = getMessaging(initializeApp(firebaseConfig));
+
+  // ページを開いている間に届いた通知も表示する
+  onMessage(messaging, payload => {
+    const n = payload.notification || {};
+    const link = payload.fcmOptions && payload.fcmOptions.link;
+    swReg.showNotification(n.title || "お知らせ", {
+      body: n.body || "", icon: n.icon || "icon-192.png", data: { link },
+    });
+  });
+
+  $("btnRegister").addEventListener("click", register);
+  $("btnUnregister").addEventListener("click", unregister);
+
+  const registered = await refreshIfNeeded();
+  showRegistered(registered);
+  setStatus(registered ? "" : "DMで届いた招待コードを入力して「通知を受け取る」を押してください。");
+}
+
+main().catch(e => { console.error(e); setStatus("エラーが発生しました：" + e.message, "ng"); });
