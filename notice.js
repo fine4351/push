@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 23:55 JST / バージョン: 2.3.0（チェックイン・チェックアウト日の表示は notice-render.js / notice.css 側）
+// 更新日時: 2026-11-30 07:30 JST / バージョン: 3.0.0（登録ページで選んだ「通知を受け取る条件」で絞り込んで表示。すべて表示に切り替え可）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
 //   notices/{id}    … お知らせ本体（プッシュ通知管理GASが通知を送る直前に書き込む）
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
@@ -53,12 +53,15 @@ const Utilities = {
   },
 };
 
+let rcReady = false;
 function attachReserveConfirm() {
   const rc = document.getElementById("rc");
   const go = document.getElementById("rcgo");
   document.querySelectorAll("a.rsv").forEach(a => {
     a.addEventListener("click", e => { e.preventDefault(); go.href = a.href; rc.classList.add("on"); });
   });
+  if (rcReady) return;
+  rcReady = true;
   go.addEventListener("click", () => rc.classList.remove("on"));
   document.getElementById("rcno").addEventListener("click", () => rc.classList.remove("on"));
   rc.addEventListener("click", e => { if (e.target === rc) rc.classList.remove("on"); });
@@ -98,15 +101,49 @@ async function main() {
   const asOf = notice.detectedAt ? Utilities.formatDate(notice.detectedAt, "Asia/Tokyo", "M/d HH:mm") : "";
   const esc = R.esc_;
 
+  // 登録ページで選んだ「通知を受け取る条件」（この端末に保存されている）。あれば最初は絞り込んで表示
+  let filter = null;
+  try { filter = R.parseFilter_(JSON.parse(localStorage.getItem("noticeFilter") || "null")); } catch (e) { filter = null; }
+  let useFilter = !!filter;
+
+  function filterLabel(f) {
+    const p = [];
+    if (f.adults.length) p.push(f.adults.map(n => n + "人").join("・"));
+    if (f.dates.length) p.push(f.dates.join("・"));
+    if (f.maxPP) p.push("1人1泊 " + R.esc_("¥" + f.maxPP.toLocaleString()) + "まで");
+    return p.join("／");
+  }
+
+  function render() {
+    let body;
+    if (data) {
+      let shown = data;
+      let bar = "";
+      if (filter) {
+        if (useFilter) {
+          shown = R.filterData_(data, filter);
+          bar = `<div class="fbar">通知の条件（${filterLabel(filter)}）で絞り込んでいます <a href="#" id="ftoggle">すべて表示</a></div>`;
+        } else {
+          bar = `<div class="fbar">すべての検索条件を表示しています <a href="#" id="ftoggle">通知の条件で絞り込む</a></div>`;
+        }
+      }
+      body = bar + (shown.length
+        ? R.renderVacancy_(shown)
+        : '<div class="hotel">通知の条件に合う検索条件はこのお知らせにありません。</div>') + R.rakutenCredit_();
+    } else {
+      body = notice.body ? `<div class="body">${R.linkify_(esc(notice.body))}</div>` : "";
+    }
+    app.innerHTML =
+      `<h1>${esc(title)}</h1>` +
+      (date ? `<div class="date">送信：${esc(date)}</div>` : "") +
+      R.asOfBanner_(asOf, data ? R.latestChecked_(data) : "") + body;
+    attachReserveConfirm();
+    const t = document.getElementById("ftoggle");
+    if (t) t.addEventListener("click", e => { e.preventDefault(); useFilter = !useFilter; render(); });
+  }
+
   document.title = title;
-  app.innerHTML =
-    `<h1>${esc(title)}</h1>` +
-    (date ? `<div class="date">送信：${esc(date)}</div>` : "") +
-    R.asOfBanner_(asOf, data ? R.latestChecked_(data) : "") +
-    (data
-      ? R.renderVacancy_(data) + R.rakutenCredit_()
-      : (notice.body ? `<div class="body">${R.linkify_(esc(notice.body))}</div>` : ""));
-  attachReserveConfirm();
+  render();
 }
 
 main().catch(e => toGas(e));

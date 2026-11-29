@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 更新日時: 2026-11-29 17:55 JST / バージョン: 1.4.0（メッセージがないときはメッセージ欄を隠す） -->
+<!-- 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件：人数・チェックイン日・1人1泊の上限を選べるようにした） -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -30,6 +30,17 @@
   #latestLink.hidden { display: none; }
   #latestStatus { font-size: 14px; color: #555; }
   #latestStatus:empty { display: none; }
+  .f-title { font-weight: bold; margin-bottom: 4px; }
+  .f-help { font-size: 13px; color: #888; margin: 0 0 8px; }
+  .f-label { font-size: 13px; color: #555; margin: 10px 0 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { width: auto; margin: 0; font-size: 15px; padding: 6px 14px; border-radius: 8px; background: #fff; border: 1px solid #ccc; color: #444; }
+  .chip.on { background: #FAECE7; border-color: #D85A30; color: #712B13; font-weight: bold; }
+  .f-range { display: flex; align-items: center; gap: 10px; }
+  .f-range input { flex: 1; padding: 0; border: none; letter-spacing: 0; }
+  #fMaxText { font-weight: bold; min-width: 6.5em; text-align: right; }
+  #fSaved { font-size: 14px; color: #0F6E56; margin-top: 6px; }
+  #fSaved:empty { display: none; }
 </style>
 </head>
 <body>
@@ -66,6 +77,19 @@
   <div class="latest-label">最新のお知らせ</div>
   <a id="latestLink" href="#"></a>
   <div id="latestStatus"></div>
+</div>
+
+<div id="filterBox" class="card hidden">
+  <div class="f-title">通知を受け取る条件</div>
+  <p class="f-help">選んだ条件に合う空室だけが通知されます。何も選ばなければ、すべての空室が届きます。</p>
+  <div class="f-label">人数</div>
+  <div id="fAdults" class="chips"></div>
+  <div class="f-label">チェックイン日</div>
+  <div id="fDates" class="chips"></div>
+  <div class="f-label">1人1泊あたりの上限</div>
+  <div class="f-range"><input id="fMax" type="range" min="3000" max="31000" step="1000" value="31000"><span id="fMaxText">上限なし</span></div>
+  <button id="btnFilter" class="primary">この条件で保存</button>
+  <div id="fSaved"></div>
 </div>
 
 <div id="statusBox" class="card"><div id="status">読み込み中…</div></div>

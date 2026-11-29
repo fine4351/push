@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 17:50 JST / バージョン: 1.5.0（最新のお知らせ欄はタイトル・届いた日時を出さず、「〇時点で空室あり（〇件）」をリンクにする）
+// 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -35,17 +35,85 @@ async function fetchToken() {
 function showRegistered(on) {
   show("registerBox", !on);
   show("registeredBox", on);
-  if (on) loadLatest(); else show("latestBox", false);
+  if (on) loadLatest(); else { show("latestBox", false); show("filterBox", false); }
+}
+
+/* ---------- 通知を受け取る条件 ---------- */
+const MAX_NONE = 31000;   // スライダーの右端＝上限なし
+let fSel = { adults: new Set(), dates: new Set() };
+
+function yen(n) { return "¥" + Number(n).toLocaleString(); }
+function updateMaxText() {
+  const v = Number($("fMax").value);
+  $("fMaxText").textContent = v >= MAX_NONE ? "上限なし" : yen(v) + "まで";
+}
+
+function makeChips(boxId, values, label, set) {
+  const box = $(boxId);
+  box.innerHTML = "";
+  values.forEach(v => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip" + (set.has(v) ? " on" : "");
+    b.textContent = label(v);
+    b.addEventListener("click", () => {
+      if (set.has(v)) set.delete(v); else set.add(v);
+      b.classList.toggle("on", set.has(v));
+      $("fSaved").textContent = "";
+    });
+    box.appendChild(b);
+  });
+}
+
+function currentFilter() {
+  const v = Number($("fMax").value);
+  const f = { adults: [...fSel.adults].sort((a, b) => a - b), dates: [...fSel.dates], maxPP: v >= MAX_NONE ? 0 : v };
+  return (f.adults.length || f.dates.length || f.maxPP) ? f : null;
+}
+
+// options：今の検索条件にある人数・日付。filter：保存済みの条件（なければ null）
+function showFilter(options, filter) {
+  if (!options || (!options.adults.length && !options.dates.length)) { show("filterBox", false); return; }
+  fSel = {
+    adults: new Set((filter && filter.adults) || []),
+    dates: new Set((filter && filter.dates) || []),
+  };
+  makeChips("fAdults", options.adults, n => n + "人", fSel.adults);
+  makeChips("fDates", options.dates, d => d, fSel.dates);
+  $("fMax").value = filter && filter.maxPP ? filter.maxPP : MAX_NONE;
+  updateMaxText();
+  localStorage.setItem("noticeFilter", JSON.stringify(filter || null));
+  show("filterBox", true);
+}
+
+async function saveFilter() {
+  const token = localStorage.getItem("pushToken");
+  if (!token) return;
+  $("btnFilter").disabled = true;
+  $("fSaved").textContent = "";
+  try {
+    const f = currentFilter();
+    const r = await postGas({ action: "setFilter", token, filter: f });
+    if (!r.ok) { $("fSaved").textContent = "保存できませんでした（" + r.error + "）"; return; }
+    localStorage.setItem("noticeFilter", JSON.stringify(r.filter || null));
+    $("fSaved").textContent = r.filter ? "保存しました。この条件に合う空室だけ通知します。" : "保存しました。すべての空室を通知します。";
+    loadLatest(true);
+  } catch (e) {
+    $("fSaved").textContent = "保存できませんでした：" + e.message;
+  } finally {
+    $("btnFilter").disabled = false;
+  }
 }
 
 // 登録中（招待コードが有効）のときだけ、最新のお知らせへのリンクを出す。
 // 未登録・停止中・お知らせがまだない・取得失敗のときは出さない
-async function loadLatest() {
+async function loadLatest(keepFilterBox) {
   show("latestBox", false);
   const token = localStorage.getItem("pushToken");
   if (!token) return;
   try {
     const r = await postGas({ action: "latest", token, device: deviceName });
+    if (r.ok && !keepFilterBox) showFilter(r.options, r.filter);
     if (!r.ok || !r.id) return;
     // タイトル（見つけた時点の件数）と現在の件数が食い違って紛らわしいので、タイトルと届いた日時は出さない
     const a = $("latestLink");
@@ -114,6 +182,7 @@ async function unregister() {
     if (token) await postGas({ action: "unregister", token });
     localStorage.removeItem("pushToken");
     localStorage.removeItem("pushCode");
+    localStorage.removeItem("noticeFilter");
     showRegistered(false);
     setStatus("通知をやめました。また受け取りたいときは招待コードで登録してください。");
   } catch (e) {
@@ -170,6 +239,8 @@ async function main() {
 
   $("btnRegister").addEventListener("click", register);
   $("btnUnregister").addEventListener("click", unregister);
+  $("btnFilter").addEventListener("click", saveFilter);
+  $("fMax").addEventListener("input", () => { updateMaxText(); $("fSaved").textContent = ""; });
 
   const registered = await refreshIfNeeded();
   showRegistered(registered);

@@ -1,7 +1,11 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v2.3.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.0.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities } = env;
+const VENUES = [
+  { name: '高知駅', lat: 33.5672, lng: 133.5434 },
+  { name: '中央公園', lat: 33.5601, lng: 133.5389 },
+];
 function renderVacancy_(data) {
   const current = readVacancy_(vacancySheet_());
   const checked = JSON.parse(getProp_('VACANCY_CHECKED') || '{}');
@@ -65,9 +69,11 @@ function renderVacancy_(data) {
       if (h.reserveUrl) links.push(`<a class="rsv" href="${esc_(affUrl_(h.reserveUrl))}" target="_blank" rel="noopener">予約ページ（日付入り）</a>`);
       else if (h.planListUrl) links.push(`<a class="rsv" href="${esc_(affUrl_(h.planListUrl))}" target="_blank" rel="noopener">プラン一覧</a>`);
       if (h.hotelUrl) links.push(`<a href="${esc_(affUrl_(h.hotelUrl))}" target="_blank" rel="noopener">宿の詳細</a>`);
+      links.push(`<a href="${esc_(mapUrl_(h))}" target="_blank" rel="noopener">地図</a>`);
       const review = (h.review !== '' && h.review != null) ? '　★' + h.review : '';
       return '<div class="h">' +
         `<div class="hn">${esc_(h.hotelName)}<span class="rv">${esc_(review)}</span></div>` +
+        venueText_(h) +
         priceHtml + priceNote +
         (links.length ? `<div class="hl">${links.join('')}</div>` : '') +
         '</div>';
@@ -84,6 +90,7 @@ function renderVacancy_(data) {
     ? `<div class="hotel">${latest ? esc_(latest) + ' 時点で、' : ''}このお知らせの宿はすべて売り切れになりました。</div>`
     : '';
   return allGone + blocks + '<div class="note">「今も空いているか」は15分ごとの定期検索（1時〜8時は停止）の結果です。' +
+    '距離は宿の位置からの直線距離で、徒歩の時間は80m＝1分の目安です。' +
     '料金は楽天トラベルの最安プランの料金（泊まる人数分の合計）です。入湯税などが別にかかる場合があります。' +
     '最終的な空き状況・料金は予約ページでご確認ください。</div>';
 }
@@ -170,6 +177,58 @@ function stayText_(block) {
   return `<div class="stay">チェックイン ${fmt(inD)} → チェックアウト ${fmt(outD)}</div>`;
 }
 
+function venueText_(h) {
+  const lat = Number(h.lat), lng = Number(h.lng);
+  if (!lat || !lng) return '';
+  const parts = VENUES.map(v => {
+    const r = 6371000, rad = Math.PI / 180;
+    const dLat = (v.lat - lat) * rad, dLng = (v.lng - lng) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(v.lat * rad) * Math.sin(dLng / 2) ** 2;
+    const m = 2 * r * Math.asin(Math.sqrt(a));
+    const min = Math.max(1, Math.round(m / 80));
+    return min <= 30 ? `${v.name} 徒歩約${min}分` : `${v.name} 約${(m / 1000).toFixed(1)}km`;
+  });
+  return `<div class="dist">🚶 ${esc_(parts.join('・'))}</div>`;
+}
+
+function mapUrl_(h) {
+  const lat = Number(h.lat), lng = Number(h.lng);
+  const q = (lat && lng) ? `${lat},${lng}` : `${h.hotelName} 高知`;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+}
+
+function filterData_(data, f) {
+  if (!f) return data;
+  return (data || []).filter(block => {
+    const k = blockKey_(block);
+    const md = Math.floor(k[0] / 100) + '/' + (k[0] % 100);
+    if (f.adults && f.adults.length && f.adults.indexOf(k[1]) < 0) return false;
+    if (f.dates && f.dates.length && f.dates.indexOf(md) < 0) return false;
+    return true;
+  }).map(block => {
+    if (!f.maxPP) return block;
+    const adults = blockKey_(block)[1];
+    const n = adults < 999 ? adults : 1;
+    return Object.assign({}, block, {
+      hotels: (block.hotels || []).filter(h => Number(h.price) / n <= f.maxPP),
+    });
+  });
+}
+
+function parseFilter_(v) {
+  let f = v;
+  if (typeof v === 'string') {
+    if (!v.trim()) return null;
+    try { f = JSON.parse(v); } catch (e) { return null; }
+  }
+  if (!f || typeof f !== 'object') return null;
+  const adults = (Array.isArray(f.adults) ? f.adults : []).map(Number).filter(n => n > 0 && n < 100);
+  const dates = (Array.isArray(f.dates) ? f.dates : []).map(String).filter(d => /^\d{1,2}\/\d{1,2}$/.test(d));
+  const maxPP = Math.max(0, Math.round(Number(f.maxPP) || 0));
+  if (!adults.length && !dates.length && !maxPP) return null;
+  return { adults: adults, dates: dates, maxPP: maxPP };
+}
+
 function yen_(price) {
   return '¥' + String(Math.round(Number(price))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
@@ -189,5 +248,5 @@ function pushTitle_(title, test) {
   const t = String(title || '');
   return test && t.indexOf('【テスト】') !== 0 ? '【テスト】' + t : t;
 }
-  return { renderVacancy_, asOfBanner_, latestChecked_, rakutenCredit_, pushTitle_, linkify_, esc_ };
+  return { renderVacancy_, asOfBanner_, latestChecked_, rakutenCredit_, pushTitle_, linkify_, esc_, filterData_, parseFilter_ };
 }
