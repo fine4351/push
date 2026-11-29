@@ -4,6 +4,7 @@ h1{font-size:20px;margin:0 0 4px}
 .date{color:#888;font-size:13px;margin-bottom:16px}
 .asof{background:#FAEEDA;color:#633806;border:1px solid #EF9F27;border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:14px}
 .asof .found{font-size:12px;margin-top:4px;opacity:.85}
+.ad{font-size:12px;color:#666;background:#f0f0f0;border-radius:6px;padding:6px 10px;margin-bottom:12px}
 .credit{font-size:12px;color:#888;margin-top:20px;padding-top:12px;border-top:1px solid #e5e5e5}
 .credit .badge{margin-top:6px}
 .credit .badge a{color:#888}
