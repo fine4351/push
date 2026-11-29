@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v2.2.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v2.3.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities } = env;
@@ -24,7 +24,7 @@ function renderVacancy_(data) {
         ? `✖ ${t ? esc_(t) + ' 時点で' : ''}空室なし（${(block.hotels || []).length}件とも売り切れ）`
         : `✖ ${t ? esc_(t) + ' 時点で' : ''}空室なし`;
       return '<div class="cond empty">' +
-        `<div class="ch"><div class="cn">${esc_(block.name)}</div><div class="cs no">${msg}</div></div>` +
+        `<div class="ch"><div class="cn">${esc_(block.name)}</div>${stayText_(block)}<div class="cs no">${msg}</div></div>` +
         '</div>';
     }
 
@@ -74,7 +74,7 @@ function renderVacancy_(data) {
     }).join('');
 
     return '<div class="cond">' +
-      `<div class="ch"><div class="cn">${esc_(block.name)}</div>${head}</div>` +
+      `<div class="ch"><div class="cn">${esc_(block.name)}</div>${stayText_(block)}${head}</div>` +
       hotels +
       (hidden > 0 ? `<div class="cnote">ほか${hidden}件は売り切れのため表示していません</div>` : '') +
       '</div>';
@@ -150,6 +150,24 @@ function affUrl_(url) {
   const u = String(url || '');
   if (!AFFILIATE_ID || !u || u.indexOf('hb.afl.rakuten.co.jp') >= 0) return u;
   return 'https://hb.afl.rakuten.co.jp/hgc/' + AFFILIATE_ID + '/?pc=' + encodeURIComponent(u) + '&m=' + encodeURIComponent(u);
+}
+
+function stayText_(block) {
+  const name = String(block.name || '');
+  const nights = Number(block.nights) || Number((name.match(/(\d+)\s*泊/) || [])[1]) || 0;
+  let y = 0, m = 0, d = 0;
+  const ci = String(block.checkin || '').match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (ci) { y = Number(ci[1]); m = Number(ci[2]); d = Number(ci[3]); }
+  else {
+    const md = name.match(/(\d{1,2})\/(\d{1,2})/);
+    if (md) { m = Number(md[1]); d = Number(md[2]); }
+  }
+  if (!m || !d || !nights) return '';
+  const W = '日月火水木金土';
+  const fmt = dt => `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}` + (y ? `(${W[dt.getUTCDay()]})` : '');
+  const inD = new Date(Date.UTC(y || 2001, m - 1, d));
+  const outD = new Date(Date.UTC(y || 2001, m - 1, d + nights));
+  return `<div class="stay">チェックイン ${fmt(inD)} → チェックアウト ${fmt(outD)}</div>`;
 }
 
 function yen_(price) {
