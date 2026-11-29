@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 15:45 JST / バージョン: 1.1.0（登録中だけ「最新のお知らせ」リンクを表示）
+// 更新日時: 2026-11-29 16:10 JST / バージョン: 1.2.0（端末の種類をGASに送る）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -10,6 +10,10 @@ const setStatus = (msg, cls = "") => { $("status").textContent = msg; $("status"
 
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// トークンシートのE列に記録する端末の種類
+const deviceName = /iPhone|iPod/.test(navigator.userAgent) ? "iPhone"
+  : /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad"
+  : /Android/.test(navigator.userAgent) ? "Android" : "その他";
 const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 let messaging = null;
@@ -41,7 +45,7 @@ async function loadLatest() {
   const token = localStorage.getItem("pushToken");
   if (!token) return;
   try {
-    const r = await postGas({ action: "latest", token });
+    const r = await postGas({ action: "latest", token, device: deviceName });
     if (!r.ok || !r.id) return;
     const a = $("latestLink");
     a.href = "notice.html?id=" + encodeURIComponent(r.id);
@@ -67,7 +71,7 @@ async function register() {
     setStatus("登録しています…");
     const token = await fetchToken();
     const oldToken = localStorage.getItem("pushToken");
-    const r = await postGas({ action: "register", code, token, oldToken });
+    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName });
     if (!r.ok) {
       setStatus(r.error === "invalid_code"
         ? "招待コードが正しくないか、使えなくなっています。"
@@ -112,7 +116,7 @@ async function refreshIfNeeded() {
   try {
     const token = await fetchToken();
     if (token !== oldToken) {
-      const r = await postGas({ action: "register", code, token, oldToken });
+      const r = await postGas({ action: "register", code, token, oldToken, device: deviceName });
       if (!r.ok) return false;
       localStorage.setItem("pushToken", token);
     }
