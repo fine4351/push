@@ -1,4 +1,4 @@
-// 更新日時: 2026-11-29 13:15 JST / バージョン: 1.0.0
+// 更新日時: 2026-11-29 15:45 JST / バージョン: 1.1.0（登録中だけ「最新のお知らせ」リンクを表示）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -31,6 +31,26 @@ async function fetchToken() {
 function showRegistered(on) {
   show("registerBox", !on);
   show("registeredBox", on);
+  if (on) loadLatest(); else show("latestBox", false);
+}
+
+// 登録中（招待コードが有効）のときだけ、最新のお知らせへのリンクを出す。
+// 未登録・停止中・お知らせがまだない・取得失敗のときは出さない
+async function loadLatest() {
+  show("latestBox", false);
+  const token = localStorage.getItem("pushToken");
+  if (!token) return;
+  try {
+    const r = await postGas({ action: "latest", token });
+    if (!r.ok || !r.id) return;
+    const a = $("latestLink");
+    a.href = "notice.html?id=" + encodeURIComponent(r.id);
+    a.textContent = r.title || "お知らせ";
+    $("latestDate").textContent = r.date ? r.date + " に届いたお知らせ" : "";
+    show("latestBox", true);
+  } catch (e) {
+    console.warn(e);
+  }
 }
 
 async function register() {
