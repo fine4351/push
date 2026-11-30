@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.6.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.7.1 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
@@ -49,18 +49,18 @@ function renderVacancy_(data) {
       }
       const nights = Number(block.nights) || 0;
       const adults = Number(block.adults) || 0;
-      let priceHtml;
-      if (nights >= 2 && h.totalExact && h.total !== '' && h.total != null && !changed) {
-        const per = Math.round(Number(h.total) / nights);
-        priceHtml = `<div class="hm"><span class="pr">総額 ${esc_(yen_(h.total))}</span>` +
-          `<span class="pp">（${nights}泊${adults ? '・' + adults + '人分' : ''}）</span></div>` +
-          `<div class="tt">1泊あたり約${esc_(yen_(Math.round(per / 100) * 100))}` +
-          (adults >= 2 ? `・1人1泊あたり約${esc_(yen_(Math.round(per / adults / 100) * 100))}` : '') + '</div>';
-      } else {
-        priceHtml = `<div class="hm"><span class="pr">${esc_(yen_(price))}／泊</span>` +
-          (adults ? `<span class="pp">（${esc_(perPersonText_(price, adults))}）</span>` : '') + '</div>' +
-          (nights >= 2 ? `<div class="tt">${nights}泊で約${esc_(yen_(Number(price) * nights))}（目安）</div>` : '');
-      }
+      // 総額を大きく出し、その下に「1泊の料金（人数、1人あたり約）」を出す
+      //  2泊以上で楽天の全泊分を合算した総額（total）があればそれを使う。なければ 1泊の料金×泊数（2泊以上は目安）
+      const n = nights || 1;
+      const exactTotal = n >= 2 && h.totalExact && h.total !== '' && h.total != null && !changed;
+      const total = exactTotal ? Number(h.total) : Number(price) * n;
+      const perNight = exactTotal ? total / n : Number(price);
+      const perNightText = (exactTotal && total % n ? '約' : '') + yen_(Math.round(perNight));
+      const who = adults >= 2 ? `（${adults}人、1人あたり約${yen_(Math.round(perNight / adults / 100) * 100)}）`
+        : adults === 1 ? '（1人）' : '';
+      const priceHtml = `<div class="hm"><span class="pr">総額目安 ${esc_(yen_(total))}</span>` +
+        `<span class="pp">（${n}泊${adults ? '、' + adults + '人分' : ''}）</span></div>` +
+        `<div class="tt">${esc_(perNightText)}／泊${esc_(who)}</div>`;
       const links = [];
       if (h.reserveUrl) links.push(`<a class="rsv" href="${esc_(affUrl_(h.reserveUrl))}" target="_blank" rel="noopener">予約ページ（日付入り）</a>`);
       else if (h.planListUrl) links.push(`<a class="rsv" href="${esc_(affUrl_(h.planListUrl))}" target="_blank" rel="noopener">プラン一覧</a>`);
