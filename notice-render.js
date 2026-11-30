@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.2.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.6.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
@@ -227,6 +227,18 @@ function parseFilter_(v) {
   return { adults: adults, dates: dates, maxPP: maxPP };
 }
 
+function countStillVacant_(data) {
+  const current = readVacancy_(vacancySheet_());
+  const checked = JSON.parse(getProp_('VACANCY_CHECKED') || '{}');
+  let n = 0;
+  (data || []).forEach(block => {
+    if (!checked[block.name]) return;
+    const now = new Set((current[block.name] || []).map(r => String(r.hotelNo)));
+    (block.hotels || []).forEach(h => { if (now.has(String(h.hotelNo))) n++; });
+  });
+  return n;
+}
+
 function yen_(price) {
   return '¥' + String(Math.round(Number(price))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
@@ -246,5 +258,5 @@ function pushTitle_(title, test) {
   const t = String(title || '');
   return test && t.indexOf('【テスト】') !== 0 ? '【テスト】' + t : t;
 }
-  return { renderVacancy_, asOfBanner_, latestChecked_, rakutenCredit_, pushTitle_, linkify_, esc_, filterData_, parseFilter_ };
+  return { renderVacancy_, asOfBanner_, latestChecked_, rakutenCredit_, pushTitle_, linkify_, esc_, filterData_, parseFilter_, countStillVacant_ };
 }

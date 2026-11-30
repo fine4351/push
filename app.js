@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 10:10 JST / バージョン: 2.2.1（ニックネームを書き換えたかどうかを登録完了の文に出す）
+// 更新日時: 2026-11-30 12:50 JST / バージョン: 2.3.0（「最新のお知らせ」をまず Firestore から表示して速くした。GASの確認は後ろで行い、登録が無効ならリンクを消す。ニックネームはやめた）
+// 以前 バージョン: 2.2.1（ニックネームを書き換えたかどうかを登録完了の文に出す）
 // 以前 バージョン: 2.2.0（登録時に任意のニックネームを送る。空欄・スペースだけなら送らない）
 // 以前 バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
 // 以前 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
@@ -6,6 +7,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { firebaseConfig, VAPID_KEY, GAS_URL } from "./config.js";
+import { makeRenderer } from "./notice-render.js?v=3.6.0";
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
@@ -110,14 +112,88 @@ async function saveFilter() {
 
 // 登録中（招待コードが有効）のときだけ、最新のお知らせへのリンクを出す。
 // 未登録・停止中・お知らせがまだない・取得失敗のときは出さない
+//  1. まず Firestore（status/vacancy の latestId と notices/{id}）から数え、すぐに表示する
+//  2. 続けて GAS に問い合わせる（登録が有効か・条件の選択肢・送信停止の解除）。無効ならリンクを消し、有効なら GAS の数字で表示し直す
 async function loadLatest(keepFilterBox) {
-  show("latestBox", false);
   const token = localStorage.getItem("pushToken");
-  if (!token) return;
+  if (!token) { show("latestBox", false); return; }
+  let fast = false;
+  try { fast = await showLatestFromFirestore(); } catch (e) { console.warn("Firestoreから読めませんでした", e); }
+  if (!fast) show("latestBox", false);
   try {
     const r = await postGas({ action: "latest", token, device: deviceName });
     if (r.ok && !keepFilterBox) showFilter(r.options, r.filter);
-    if (!r.ok || !r.id) return;
+    if (!r.ok || !r.id) { show("latestBox", false); return; }
+    showLatest(r);
+  } catch (e) {
+    console.warn(e);   // GASに届かなくても、Firestore で出した表示はそのまま残す
+  }
+}
+
+// ---- Firestore から読む（お知らせページ notice.js と同じ読み方） ----
+const FS = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/`;
+
+function fsPlain(v) {
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("timestampValue" in v) return new Date(v.timestampValue);
+  return null;
+}
+
+async function fsGet(path) {
+  const res = await fetch(FS + path + "?key=" + encodeURIComponent(firebaseConfig.apiKey), { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("Firestore " + res.status);
+  const json = await res.json();
+  const o = {};
+  Object.keys(json.fields || {}).forEach(k => { o[k] = fsPlain(json.fields[k]); });
+  return o;
+}
+
+// GAS の Utilities.formatDate の代わり（'M/d HH:mm' だけ使う）
+const Utilities = {
+  formatDate(date) {
+    const p = {};
+    new Intl.DateTimeFormat("ja-JP", {
+      timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(date).forEach(x => { p[x.type] = x.value; });
+    const z = s => String(s).padStart(2, "0");
+    return `${Number(p.month)}/${Number(p.day)} ${z(p.hour)}:${z(p.minute)}`;
+  },
+};
+
+// 表示できたら true。latestId がまだない（GASを入れ替えて最初の定期検索の前）などは false（GASの結果を待つ）
+async function showLatestFromFirestore() {
+  const status = await fsGet("status/vacancy");
+  if (!status || !status.latestId) return false;
+  const notice = await fsGet("notices/" + encodeURIComponent(status.latestId));
+  if (!notice) return false;
+  const r = { id: status.latestId };
+  if (notice.dataJson) {
+    const data = JSON.parse(notice.dataJson);
+    const current = JSON.parse(status.currentJson || "{}");
+    const checkedJson = status.checkedJson || "{}";
+    const R = makeRenderer({
+      readVacancy_: () => current,
+      vacancySheet_: () => null,
+      getProp_: k => (k === "VACANCY_CHECKED" ? checkedJson : ""),
+      Utilities,
+      venues_: () => [],
+    });
+    let filter = null;
+    try { filter = R.parseFilter_(JSON.parse(localStorage.getItem("noticeFilter") || "null")); } catch (e) { filter = null; }
+    r.checked = R.latestChecked_(data);
+    if (r.checked) r.vacant = R.countStillVacant_(filter ? R.filterData_(data, filter) : data);
+  }
+  showLatest(r);
+  return true;
+}
+
+// 最新のお知らせへのリンクを出す。r: { id, checked, vacant }
+function showLatest(r) {
     // タイトル（見つけた時点の件数）と現在の件数が食い違って紛らわしいので、タイトルと届いた日時は出さない
     const a = $("latestLink");
     const st = $("latestStatus");
@@ -137,15 +213,11 @@ async function loadLatest(keepFilterBox) {
       show("latestLink", true);
     }
     show("latestBox", true);
-  } catch (e) {
-    console.warn(e);
-  }
 }
 
 async function register() {
   const code = $("code").value.trim().toUpperCase();
   if (!code) { setStatus("招待コードを入力してください。", "ng"); return; }
-  const nick = $("nick").value.replace(/\s+/g, " ").trim();   // 全角スペースも含めて詰める。空なら送らない
   $("btnRegister").disabled = true;
   try {
     setStatus("通知の許可を確認しています…");
@@ -157,7 +229,7 @@ async function register() {
     setStatus("登録しています…");
     const token = await fetchToken();
     const oldToken = localStorage.getItem("pushToken");
-    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button", nick });
+    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button" });
     if (!r.ok) {
       setStatus(r.error === "invalid_code"
         ? "招待コードが正しくないか、使えなくなっています。"
@@ -167,12 +239,9 @@ async function register() {
     localStorage.setItem("pushCode", code);
     localStorage.setItem("pushToken", token);
     showRegistered(true);
-    const nickMsg = !nick ? ""
-      : r.nickSet ? "\nニックネームを「" + nick + "」にしました。"
-      : "\nニックネームは変更できませんでした。";
-    setStatus((r.welcome
+    setStatus(r.welcome
       ? "登録しました。確認の通知を送りました。届いていれば設定は完了です。"
-      : "登録しました。お知らせが届くのをお待ちください。") + nickMsg, "ok");
+      : "登録しました。お知らせが届くのをお待ちください。", "ok");
   } catch (e) {
     console.error(e);
     setStatus("エラーが発生しました：" + e.message, "ng");

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- 更新日時: 2026-11-30 10:10 JST / バージョン: 2.1.1（app.js を ?v= 付きで読み、古いものが残らないようにした） -->
+<!-- 更新日時: 2026-11-30 12:50 JST / バージョン: 2.2.0（ニックネーム欄を外した。app.js v2.3.0 を読む） -->
+<!-- 以前 バージョン: 2.1.1（app.js を ?v= 付きで読み、古いものが残らないようにした） -->
 <!-- 以前 バージョン: 2.1.0（登録時に任意でニックネームを入れられるようにした。入れると招待シートのメンバー名を書き換える） -->
 <!-- 以前 バージョン: 2.0.0（通知を受け取る条件：人数・チェックイン日・1人1泊の上限を選べるようにした） -->
 <html lang="ja">
@@ -39,9 +40,6 @@
   .chip { width: auto; margin: 0; font-size: 15px; padding: 6px 14px; border-radius: 8px; background: #fff; border: 1px solid #ccc; color: #444; }
   .chip.on { background: #FAECE7; border-color: #D85A30; color: #712B13; font-weight: bold; }
   .f-range { display: flex; align-items: center; gap: 10px; }
-  input.nick { text-transform: none; letter-spacing: 0; }
-  .nick-label { display: block; margin-top: 12px; }
-  .nick-note { font-size: 12px; color: #888; margin: 4px 0 0; }
   .f-range input { flex: 1; padding: 0; border: none; letter-spacing: 0; }
   #fMaxText { font-weight: bold; min-width: 6.5em; text-align: right; }
   #fSaved { font-size: 14px; color: #0F6E56; margin-top: 6px; }
@@ -70,9 +68,6 @@
 <div id="registerBox" class="card hidden">
   <label for="code">招待コード</label>
   <input id="code" autocomplete="off" placeholder="例：ABCD2345">
-  <label for="nick" class="nick-label">ニックネーム（任意）</label>
-  <input id="nick" class="nick" autocomplete="nickname" maxlength="20" placeholder="例：はなこ">
-  <div class="nick-note">入れなくても登録できます</div>
   <button id="btnRegister" class="primary">通知を受け取る</button>
 </div>
 
@@ -102,6 +97,6 @@
 
 <div id="statusBox" class="card"><div id="status">読み込み中…</div></div>
 
-<script type="module" src="app.js?v=2.2.1"></script>
+<script type="module" src="app.js?v=2.3.0"></script>
 </body>
 </html>
