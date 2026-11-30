@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
+// 更新日時: 2026-11-30 09:50 JST / バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
+// 以前 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
@@ -118,7 +119,7 @@ async function loadLatest(keepFilterBox) {
     // タイトル（見つけた時点の件数）と現在の件数が食い違って紛らわしいので、タイトルと届いた日時は出さない
     const a = $("latestLink");
     const st = $("latestStatus");
-    a.href = "notice.html?id=" + encodeURIComponent(r.id);
+    a.href = "notice.html?id=" + encodeURIComponent(r.id) + "&src=app";
     if (r.checked && r.vacant > 0) {
       a.textContent = "✅ " + r.checked + " 時点で空室あり（" + r.vacant + "件）";
       st.textContent = "";

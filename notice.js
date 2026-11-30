@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 07:40 JST / バージョン: 3.2.0（距離を出す場所を、アプリ設定シート → Firestore の status/vacancy から読む）
+// 更新日時: 2026-11-30 09:50 JST / バージョン: 3.3.0（ページを開いたことをGASに知らせる（既読の記録）。同じお知らせは端末ごとに最初の1回だけ）
+// 以前 更新日時: 2026-11-30 07:40 JST / バージョン: 3.2.0（距離を出す場所を、アプリ設定シート → Firestore の status/vacancy から読む）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
 //   notices/{id}    … お知らせ本体（プッシュ通知管理GASが通知を送る直前に書き込む）
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
@@ -9,6 +10,32 @@ import { makeRenderer } from "./notice-render.js";
 const id = new URLSearchParams(location.search).get("id") || "";
 const app = document.getElementById("app");
 const gasUrl = GAS_URL + "?id=" + encodeURIComponent(id);
+
+// 既読の記録：ページを開いたことをGASに知らせる（結果は待たない。失敗しても表示には影響しない）
+//   token … 登録した端末ならある（通知から・登録ページから開いたとき）。ブラウザで直接開いたときは空
+//   src   … 通知のリンクには &src=push、登録ページのリンクには &src=app が付いている
+(function sendRead() {
+  if (!id) return;
+  const flag = "read:" + id;
+  let token = "";
+  try {
+    if (localStorage.getItem(flag)) return;   // この端末では記録済み
+    token = localStorage.getItem("pushToken") || "";
+  } catch (e) { /* 保存場所が使えないときもそのまま送る */ }
+  const ua = navigator.userAgent;
+  const device = /iPhone|iPod/.test(ua) ? "iPhone"
+    : /iPad/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad"
+    : /Android/.test(ua) ? "Android" : "その他";
+  const src = new URLSearchParams(location.search).get("src") || "";
+  fetch(GAS_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "read", id, token, src, device }),
+    keepalive: true,
+  }).then(r => r.json()).then(r => {
+    if (r.ok) { try { localStorage.setItem(flag, "1"); } catch (e) { /* 何もしない */ } }
+  }).catch(() => { /* 記録できなくても表示は続ける */ });
+})();
 const FS = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/`;
 
 function toGas(reason) {
