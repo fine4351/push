@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.7.2 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.11.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;

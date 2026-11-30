@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 16:50 JST / バージョン: 2.6.0（メンテナンス中は「メンテナンス中」と表示し、登録・登録解除・条件の保存をできなくする）
+// 更新日時: 2026-11-30 17:10 JST / バージョン: 2.6.1（notice-render.js を v3.11.0 で読む）
+// 以前 バージョン: 2.6.0（メンテナンス中は「メンテナンス中」と表示し、登録・登録解除・条件の保存をできなくする）
 // 以前 バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
 // 以前 バージョン: 2.5.0（ページを開いている間の通知にも目印（tag）を付け、古い通知を置き換える）
 // 以前 バージョン: 2.4.0（登録・解除・条件の保存で、GASの返事が3秒以上来ないときは「混み合っています」と表示する）
@@ -11,7 +12,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { firebaseConfig, VAPID_KEY, GAS_URL } from "./config.js";
-import { makeRenderer } from "./notice-render.js?v=3.6.0";
+import { makeRenderer } from "./notice-render.js?v=3.11.0";
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle("hidden", !on);

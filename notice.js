@@ -1,11 +1,12 @@
-// 更新日時: 2026-11-30 09:50 JST / バージョン: 3.3.0（ページを開いたことをGASに知らせる（既読の記録）。同じお知らせは端末ごとに最初の1回だけ）
+// 更新日時: 2026-11-30 17:10 JST / バージョン: 3.4.0（notice-render.js を ?v= 付きで読む）
+// 以前 更新日時: 2026-11-30 09:50 JST / バージョン: 3.3.0（ページを開いたことをGASに知らせる（既読の記録）。同じお知らせは端末ごとに最初の1回だけ）
 // 以前 更新日時: 2026-11-30 07:40 JST / バージョン: 3.2.0（距離を出す場所を、アプリ設定シート → Firestore の status/vacancy から読む）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
 //   notices/{id}    … お知らせ本体（プッシュ通知管理GASが通知を送る直前に書き込む）
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
 // 見つからない・読めないときは、今までどおり GAS のお知らせページへ転送する
 import { firebaseConfig, GAS_URL } from "./config.js";
-import { makeRenderer } from "./notice-render.js";
+import { makeRenderer } from "./notice-render.js?v=3.11.0";
 
 const id = new URLSearchParams(location.search).get("id") || "";
 const app = document.getElementById("app");

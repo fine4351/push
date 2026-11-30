@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- 更新日時: 2026-11-29 23:30 JST / バージョン: 2.0.0 -->
+<!-- 更新日時: 2026-11-30 17:10 JST / バージョン: 2.1.0（notice.css・notice.js を ?v= 付きで読み、古いファイルが残らないようにした） -->
+<!-- 以前 バージョン: 2.0.0 -->
 <!-- 通知をタップしたときに開くお知らせページ。Firestore から直接読んで表示する（速い）。
      Firestore にないお知らせ・読み込みに失敗したときは、今までどおり GAS のお知らせページへ転送する。
      ロールバック：notice.html だけを v1.0.0（GASへ転送するだけの版）に戻せば、元の動きに戻る -->
@@ -9,7 +10,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>お知らせ</title>
 <link rel="preconnect" href="https://firestore.googleapis.com">
-<link rel="stylesheet" href="notice.css">
+<link rel="stylesheet" href="notice.css?v=3.11.0">
 <style>
   #loading { color: #888; font-size: 14px; }
   #rc{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10;align-items:center;justify-content:center;padding:24px}
@@ -32,6 +33,6 @@
   <button type="button" id="rcno">やめる</button>
 </div></div>
 
-<script type="module" src="notice.js"></script>
+<script type="module" src="notice.js?v=3.11.0"></script>
 </body>
 </html>
