@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 09:50 JST / バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
+// 更新日時: 2026-11-30 10:00 JST / バージョン: 2.2.0（登録時に任意のニックネームを送る。空欄・スペースだけなら送らない）
+// 以前 バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
 // 以前 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
@@ -143,6 +144,7 @@ async function loadLatest(keepFilterBox) {
 async function register() {
   const code = $("code").value.trim().toUpperCase();
   if (!code) { setStatus("招待コードを入力してください。", "ng"); return; }
+  const nick = $("nick").value.replace(/\s+/g, " ").trim();   // 全角スペースも含めて詰める。空なら送らない
   $("btnRegister").disabled = true;
   try {
     setStatus("通知の許可を確認しています…");
@@ -154,7 +156,7 @@ async function register() {
     setStatus("登録しています…");
     const token = await fetchToken();
     const oldToken = localStorage.getItem("pushToken");
-    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button" });
+    const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button", nick });
     if (!r.ok) {
       setStatus(r.error === "invalid_code"
         ? "招待コードが正しくないか、使えなくなっています。"
