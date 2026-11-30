@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 10:00 JST / バージョン: 2.2.0（登録時に任意のニックネームを送る。空欄・スペースだけなら送らない）
+// 更新日時: 2026-11-30 10:10 JST / バージョン: 2.2.1（ニックネームを書き換えたかどうかを登録完了の文に出す）
+// 以前 バージョン: 2.2.0（登録時に任意のニックネームを送る。空欄・スペースだけなら送らない）
 // 以前 バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
 // 以前 更新日時: 2026-11-30 07:30 JST / バージョン: 2.0.0（通知を受け取る条件を選んで保存できるようにした。お知らせページの絞り込みにも使う）
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -166,9 +167,12 @@ async function register() {
     localStorage.setItem("pushCode", code);
     localStorage.setItem("pushToken", token);
     showRegistered(true);
-    setStatus(r.welcome
+    const nickMsg = !nick ? ""
+      : r.nickSet ? "\nニックネームを「" + nick + "」にしました。"
+      : "\nニックネームは変更できませんでした。";
+    setStatus((r.welcome
       ? "登録しました。確認の通知を送りました。届いていれば設定は完了です。"
-      : "登録しました。お知らせが届くのをお待ちください。", "ok");
+      : "登録しました。お知らせが届くのをお待ちください。") + nickMsg, "ok");
   } catch (e) {
     console.error(e);
     setStatus("エラーが発生しました：" + e.message, "ng");
