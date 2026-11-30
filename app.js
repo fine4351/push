@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 12:50 JST / バージョン: 2.3.0（「最新のお知らせ」をまず Firestore から表示して速くした。GASの確認は後ろで行い、登録が無効ならリンクを消す。ニックネームはやめた）
+// 更新日時: 2026-11-30 16:10 JST / バージョン: 2.4.0（登録・解除・条件の保存で、GASの返事が3秒以上来ないときは「混み合っています」と表示する）
+// 以前 バージョン: 2.3.0（「最新のお知らせ」をまず Firestore から表示して速くした。GASの確認は後ろで行い、登録が無効ならリンクを消す。ニックネームはやめた）
 // 以前 バージョン: 2.2.1（ニックネームを書き換えたかどうかを登録完了の文に出す）
 // 以前 バージョン: 2.2.0（登録時に任意のニックネームを送る。空欄・スペースだけなら送らない）
 // 以前 バージョン: 2.1.0（最新のお知らせへのリンクに &src=app を付ける（既読の記録で「登録ページから」とわかるように））
@@ -24,13 +25,28 @@ const isStandalone = window.matchMedia("(display-mode: standalone)").matches || 
 let messaging = null;
 let swReg = null;
 
-async function postGas(body) {
-  const res = await fetch(GAS_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(body),
-  });
-  return res.json();
+// quiet: true … 裏で動く問い合わせ（最新のお知らせ・トークンの自動更新）。「混み合っています」を出さない
+let busyCount = 0;
+async function postGas(body, quiet) {
+  let timer = null;
+  if (!quiet) {
+    busyCount++;
+    timer = setTimeout(() => { if (busyCount > 0) $("busy").classList.add("on"); }, 3000);
+  }
+  try {
+    const res = await fetch(GAS_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(body),
+    });
+    return await res.json();
+  } finally {
+    if (!quiet) {
+      clearTimeout(timer);
+      busyCount--;
+      if (busyCount <= 0) { busyCount = 0; $("busy").classList.remove("on"); }
+    }
+  }
 }
 
 async function fetchToken() {
@@ -121,7 +137,7 @@ async function loadLatest(keepFilterBox) {
   try { fast = await showLatestFromFirestore(); } catch (e) { console.warn("Firestoreから読めませんでした", e); }
   if (!fast) show("latestBox", false);
   try {
-    const r = await postGas({ action: "latest", token, device: deviceName });
+    const r = await postGas({ action: "latest", token, device: deviceName }, true);
     if (r.ok && !keepFilterBox) showFilter(r.options, r.filter);
     if (!r.ok || !r.id) { show("latestBox", false); return; }
     showLatest(r);
@@ -277,7 +293,7 @@ async function refreshIfNeeded() {
   try {
     const token = await fetchToken();
     if (token !== oldToken) {
-      const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "refresh" });
+      const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "refresh" }, true);
       if (!r.ok) return false;
       localStorage.setItem("pushToken", token);
     }
