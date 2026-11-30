@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 17:10 JST / バージョン: 2.6.1（notice-render.js を v3.11.0 で読む）
+// 更新日時: 2026-11-30 18:55 JST / バージョン: 2.7.0（「通知を受け取る条件」を Firestore の選択肢と端末に保存した条件ですぐ出す。保存はGASのまま）
+// 以前 バージョン: 2.6.1（notice-render.js を v3.11.0 で読む）
 // 以前 バージョン: 2.6.0（メンテナンス中は「メンテナンス中」と表示し、登録・登録解除・条件の保存をできなくする）
 // 以前 バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
 // 以前 バージョン: 2.5.0（ページを開いている間の通知にも目印（tag）を付け、古い通知を置き換える）
@@ -94,6 +95,7 @@ function makeChips(boxId, values, label, set) {
     b.className = "chip" + (set.has(v) ? " on" : "");
     b.textContent = label(v);
     b.addEventListener("click", () => {
+      filterTouched = true;
       if (set.has(v)) set.delete(v); else set.add(v);
       b.classList.toggle("on", set.has(v));
       $("fSaved").textContent = "";
@@ -109,8 +111,11 @@ function currentFilter() {
 }
 
 // options：今の検索条件にある人数・日付。filter：保存済みの条件（なければ null）
+// filterTouched：条件の画面をさわったら true。GASの返事が後から来ても、さわっている途中の選択を上書きしない
+let filterTouched = false;
 function showFilter(options, filter) {
   if (!options || (!options.adults.length && !options.dates.length)) { show("filterBox", false); return; }
+  filterTouched = false;
   fSel = {
     adults: new Set((filter && filter.adults) || []),
     dates: new Set((filter && filter.dates) || []),
@@ -151,12 +156,12 @@ async function loadLatest(keepFilterBox) {
   const token = localStorage.getItem("pushToken");
   if (!token) { show("latestBox", false); return; }
   let fast = false;
-  try { fast = await showLatestFromFirestore(); } catch (e) { console.warn("Firestoreから読めませんでした", e); }
+  try { fast = await showLatestFromFirestore(keepFilterBox); } catch (e) { console.warn("Firestoreから読めませんでした", e); }
   if (!fast) show("latestBox", false);
   try {
     const r = await postGas({ action: "latest", token, device: deviceName }, true);
     if (r.ok) applyMaint(r.maintenance, r.maintMsg);
-    if (r.ok && !keepFilterBox) showFilter(r.options, r.filter);
+    if (r.ok && !keepFilterBox && !filterTouched) showFilter(r.options, r.filter);
     if (!r.ok || !r.id) { show("latestBox", false); return; }
     showLatest(r);
   } catch (e) {
@@ -200,9 +205,17 @@ const Utilities = {
 };
 
 // 表示できたら true。latestId がまだない（GASを入れ替えて最初の定期検索の前）などは false（GASの結果を待つ）
-async function showLatestFromFirestore() {
+async function showLatestFromFirestore(keepFilterBox) {
   const status = await fsGet("status/vacancy");
   if (status) applyMaint(status.maintenance, status.maintMsg);
+  // 通知を受け取る条件：選べる人数・日付は Firestore、選んでいる条件はこの端末に保存したもの（GASの返事で後から確かめ直す）
+  if (status && status.optionsJson && !keepFilterBox) {
+    try {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem("noticeFilter") || "null"); } catch (e) { saved = null; }
+      showFilter(JSON.parse(status.optionsJson), saved);
+    } catch (e) { console.warn("条件の選択肢を読めませんでした", e); }
+  }
   if (!status || !status.latestId) return false;
   const notice = await fsGet("notices/" + encodeURIComponent(status.latestId));
   if (!notice) return false;
@@ -355,7 +368,7 @@ async function main() {
   $("btnRegister").addEventListener("click", register);
   $("btnUnregister").addEventListener("click", unregister);
   $("btnFilter").addEventListener("click", saveFilter);
-  $("fMax").addEventListener("input", () => { updateMaxText(); $("fSaved").textContent = ""; });
+  $("fMax").addEventListener("input", () => { filterTouched = true; updateMaxText(); $("fSaved").textContent = ""; });
 
   // 未登録の端末でもメンテナンス中がわかるように、Firestore の状態を先に見る（登録済みなら loadLatest でも見る）
   fsGet("status/vacancy").then(s => { if (s) applyMaint(s.maintenance, s.maintMsg); }).catch(() => {});
