@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.7.1 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.7.2 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
@@ -58,8 +58,8 @@ function renderVacancy_(data) {
       const perNightText = (exactTotal && total % n ? '約' : '') + yen_(Math.round(perNight));
       const who = adults >= 2 ? `（${adults}人、1人あたり約${yen_(Math.round(perNight / adults / 100) * 100)}）`
         : adults === 1 ? '（1人）' : '';
-      const priceHtml = `<div class="hm"><span class="pr">総額目安 ${esc_(yen_(total))}</span>` +
-        `<span class="pp">（${n}泊${adults ? '、' + adults + '人分' : ''}）</span></div>` +
+      const priceHtml = `<div class="hm"><span class="pr">${n}泊 ${esc_(yen_(total))}</span>` +
+        `<span class="pp">（${adults ? adults + '人分' : ''}合計目安）</span></div>` +
         `<div class="tt">${esc_(perNightText)}／泊${esc_(who)}</div>`;
       const links = [];
       if (h.reserveUrl) links.push(`<a class="rsv" href="${esc_(affUrl_(h.reserveUrl))}" target="_blank" rel="noopener">予約ページ（日付入り）</a>`);
