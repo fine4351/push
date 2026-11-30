@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 16:30 JST / バージョン: 2.5.0（ページを開いている間の通知にも目印（tag）を付け、古い通知を置き換える）
+// 更新日時: 2026-11-30 16:40 JST / バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
+// 以前 バージョン: 2.5.0（ページを開いている間の通知にも目印（tag）を付け、古い通知を置き換える）
 // 以前 バージョン: 2.4.0（登録・解除・条件の保存で、GASの返事が3秒以上来ないときは「混み合っています」と表示する）
 // 以前 バージョン: 2.3.0（「最新のお知らせ」をまず Firestore から表示して速くした。GASの確認は後ろで行い、登録が無効ならリンクを消す。ニックネームはやめた）
 // 以前 バージョン: 2.2.1（ニックネームを書き換えたかどうかを登録完了の文に出す）
@@ -325,9 +326,8 @@ async function main() {
   onMessage(messaging, payload => {
     const n = payload.notification || {};
     const link = payload.fcmOptions && payload.fcmOptions.link;
-    const tag = (payload.data && payload.data.tag) || "notice";
     swReg.showNotification(n.title || "お知らせ", {
-      body: n.body || "", icon: n.icon || "icon-192.png", data: { link }, tag, renotify: true,
+      body: n.body || "", icon: n.icon || "icon-192.png", data: { link },
     });
   });
 
