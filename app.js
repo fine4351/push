@@ -1,4 +1,7 @@
-// 更新日時: 2026-11-30 18:55 JST / バージョン: 2.7.0（「通知を受け取る条件」を Firestore の選択肢と端末に保存した条件ですぐ出す。保存はGASのまま）
+// 更新日時: 2026-12-01 01:00 JST / バージョン: 2.10.0（「お知らせ」欄は掲載シートの内容（status/vacancy の postsJson・GASの posts）を最大3件出す）
+// 以前 バージョン: 2.9.0（「最新のお知らせ」を「お知らせ」にし、手で送った文章のお知らせ（タイトルと送信日時）だけを出す。空室の通知は出さない）
+// 以前 バージョン: 2.8.0（「今空いている宿を見る（N件）」を出す。Firestore の status/now から数え、notice.html?now=1 を開く。件数は通知の条件で絞り込む）
+// 以前 バージョン: 2.7.0（「通知を受け取る条件」を Firestore の選択肢と端末に保存した条件ですぐ出す。保存はGASのまま）
 // 以前 バージョン: 2.6.1（notice-render.js を v3.11.0 で読む）
 // 以前 バージョン: 2.6.0（メンテナンス中は「メンテナンス中」と表示し、登録・登録解除・条件の保存をできなくする）
 // 以前 バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
@@ -73,7 +76,7 @@ function isMaintReply(r) {
 function showRegistered(on) {
   show("registerBox", !on);
   show("registeredBox", on);
-  if (on) loadLatest(); else { show("latestBox", false); show("filterBox", false); }
+  if (on) loadLatest(); else { show("latestBox", false); show("nowBox", false); show("filterBox", false); }
 }
 
 /* ---------- 通知を受け取る条件 ---------- */
@@ -154,7 +157,8 @@ async function saveFilter() {
 //  2. 続けて GAS に問い合わせる（登録が有効か・条件の選択肢・送信停止の解除）。無効ならリンクを消し、有効なら GAS の数字で表示し直す
 async function loadLatest(keepFilterBox) {
   const token = localStorage.getItem("pushToken");
-  if (!token) { show("latestBox", false); return; }
+  if (!token) { show("latestBox", false); show("nowBox", false); return; }
+  loadNow().catch(e => console.warn("今空いている宿を読めませんでした", e));
   let fast = false;
   try { fast = await showLatestFromFirestore(keepFilterBox); } catch (e) { console.warn("Firestoreから読めませんでした", e); }
   if (!fast) show("latestBox", false);
@@ -162,8 +166,9 @@ async function loadLatest(keepFilterBox) {
     const r = await postGas({ action: "latest", token, device: deviceName }, true);
     if (r.ok) applyMaint(r.maintenance, r.maintMsg);
     if (r.ok && !keepFilterBox && !filterTouched) showFilter(r.options, r.filter);
-    if (!r.ok || !r.id) { show("latestBox", false); return; }
-    showLatest(r);
+    if (!r.ok) show("nowBox", false);   // 登録が無効（停止中など）
+    if (!r.ok) { show("latestBox", false); return; }
+    showPosts(r.posts);
   } catch (e) {
     console.warn(e);   // GASに届かなくても、Firestore で出した表示はそのまま残す
   }
@@ -216,51 +221,62 @@ async function showLatestFromFirestore(keepFilterBox) {
       showFilter(JSON.parse(status.optionsJson), saved);
     } catch (e) { console.warn("条件の選択肢を読めませんでした", e); }
   }
-  if (!status || !status.latestId) return false;
-  const notice = await fsGet("notices/" + encodeURIComponent(status.latestId));
-  if (!notice) return false;
-  const r = { id: status.latestId };
-  if (notice.dataJson) {
-    const data = JSON.parse(notice.dataJson);
-    const current = JSON.parse(status.currentJson || "{}");
-    const checkedJson = status.checkedJson || "{}";
-    const R = makeRenderer({
-      readVacancy_: () => current,
-      vacancySheet_: () => null,
-      getProp_: k => (k === "VACANCY_CHECKED" ? checkedJson : ""),
-      Utilities,
-      venues_: () => [],
-    });
-    let filter = null;
-    try { filter = R.parseFilter_(JSON.parse(localStorage.getItem("noticeFilter") || "null")); } catch (e) { filter = null; }
-    r.checked = R.latestChecked_(data);
-    if (r.checked) r.vacant = R.countStillVacant_(filter ? R.filterData_(data, filter) : data);
-  }
-  showLatest(r);
+  if (!status) return false;
+  if (status.postsJson == null) { show("latestBox", false); return true; }   // GASを入れ替える前
+  try { showPosts(JSON.parse(status.postsJson)); } catch (e) { show("latestBox", false); }
   return true;
 }
 
-// 最新のお知らせへのリンクを出す。r: { id, checked, vacant }
-function showLatest(r) {
-    // タイトル（見つけた時点の件数）と現在の件数が食い違って紛らわしいので、タイトルと届いた日時は出さない
-    const a = $("latestLink");
-    const st = $("latestStatus");
-    a.href = "notice.html?id=" + encodeURIComponent(r.id) + "&src=app";
-    if (r.checked && r.vacant > 0) {
-      a.textContent = "✅ " + r.checked + " 時点で空室あり（" + r.vacant + "件）";
-      st.textContent = "";
-      show("latestLink", true);
-    } else if (r.checked) {
-      // すべて売り切れ：開いても宿は出ないので、リンクにせず文言だけ出す
-      st.textContent = r.checked + " 時点で、空室のある宿はありません。新しい空室が出たらお知らせします。";
-      show("latestLink", false);
-    } else {
-      // 手動のお知らせなど
-      a.textContent = "お知らせを見る";
-      st.textContent = "";
-      show("latestLink", true);
+// 「今空いている宿を見る（N件）」：Firestore の status/now（定期検索のたびにGASが書く）から数える。
+// 件数は、この端末に保存した「通知を受け取る条件」で絞り込んだ数（お知らせページを開いたときの最初の表示と同じ）
+async function loadNow() {
+  const now = await fsGet("status/now");
+  if (!now || !now.dataJson) { show("nowBox", false); return; }
+  const data = JSON.parse(now.dataJson);
+  const R = makeRenderer({
+    readVacancy_: () => ({}), vacancySheet_: () => null, getProp_: () => "", Utilities, venues_: () => [],
+  });
+  let filter = null;
+  try { filter = R.parseFilter_(JSON.parse(localStorage.getItem("noticeFilter") || "null")); } catch (e) { filter = null; }
+  const count = d => d.reduce((n, b) => n + (b.hotels || []).length, 0);
+  const all = count(data);
+  const mine = filter ? count(R.filterData_(data, filter)) : all;
+  const a = $("nowLink");
+  const st = $("nowStatus");
+  a.href = "notice.html?now=1";
+  if (mine > 0) {
+    a.textContent = "🏨 今空いている宿を見る（" + mine + "件）";
+    st.textContent = filter && mine !== all ? "通知の条件に合う宿の数です（すべてでは" + all + "件）" : "";
+    show("nowLink", true);
+  } else if (all > 0) {
+    a.textContent = "🏨 今空いている宿を見る（すべてで" + all + "件）";
+    st.textContent = "通知の条件に合う空室は、今はありません。";
+    show("nowLink", true);
+  } else {
+    st.textContent = "今は空室のある宿はありません。新しい空室が出たらお知らせします。";
+    show("nowLink", false);
+  }
+  show("nowBox", true);
+}
+
+// 「お知らせ」欄：掲載シートで掲載中のお知らせ（新しい順・最大3件）。posts: [{ id, title, date, end }]。なければ枠ごと隠す
+function showPosts(posts) {
+  const box = $("postList");
+  box.textContent = "";
+  (posts || []).forEach(p => {
+    const a = document.createElement("a");
+    a.className = "post";
+    a.href = "notice.html?id=" + encodeURIComponent(p.id) + "&src=app";
+    a.textContent = "📢 " + (p.title || "お知らせ");
+    box.appendChild(a);
+    if (p.date) {
+      const d = document.createElement("div");
+      d.className = "pd";
+      d.textContent = p.date + " 掲載";
+      box.appendChild(d);
     }
-    show("latestBox", true);
+  });
+  show("latestBox", !!(posts && posts.length));
 }
 
 async function register() {

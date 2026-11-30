@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 17:10 JST / バージョン: 3.4.0（notice-render.js を ?v= 付きで読む）
+// 更新日時: 2026-11-30 23:55 JST / バージョン: 3.5.0（notice.html?now=1 で「今空いている宿」（Firestore の status/now）を一覧表示する）
+// 以前 バージョン: 3.4.0（notice-render.js を ?v= 付きで読む）
 // 以前 更新日時: 2026-11-30 09:50 JST / バージョン: 3.3.0（ページを開いたことをGASに知らせる（既読の記録）。同じお知らせは端末ごとに最初の1回だけ）
 // 以前 更新日時: 2026-11-30 07:40 JST / バージョン: 3.2.0（距離を出す場所を、アプリ設定シート → Firestore の status/vacancy から読む）
 // お知らせページ（Firestore版）。Firestore の REST API を APIキーで直接読む（SDKを読み込まないので軽い）
@@ -9,6 +10,7 @@ import { firebaseConfig, GAS_URL } from "./config.js";
 import { makeRenderer } from "./notice-render.js?v=3.11.0";
 
 const id = new URLSearchParams(location.search).get("id") || "";
+const nowMode = !id && new URLSearchParams(location.search).get("now") === "1";   // 今空いている宿
 const app = document.getElementById("app");
 const gasUrl = GAS_URL + "?id=" + encodeURIComponent(id);
 
@@ -96,11 +98,26 @@ function attachReserveConfirm() {
 }
 
 async function main() {
-  if (!id) {
+  if (!id && !nowMode) {
     app.innerHTML = "<h1>お知らせが見つかりません</h1>";
     return;
   }
   let notice, status;
+  if (nowMode) {
+    // 今空いている宿：status/now の内容データを、お知らせと同じ形で表示する（GASのページはないので転送しない）
+    let now;
+    try {
+      [now, status] = await Promise.all([getDoc("status/now"), getDoc("status/vacancy")]);
+    } catch (e) {
+      app.innerHTML = "<h1>今空いている宿</h1><div class=\"hotel\">読み込めませんでした。少し時間をおいて開き直してください。</div>";
+      return;
+    }
+    if (!now || !now.dataJson) {
+      app.innerHTML = "<h1>今空いている宿</h1><div class=\"hotel\">まだ準備中です。次の定期検索（15分ごと）のあとに表示されます。</div>";
+      return;
+    }
+    notice = { title: "今空いている宿", dataJson: now.dataJson, nowPage: true };
+  } else {
   try {
     [notice, status] = await Promise.all([
       getDoc("notices/" + encodeURIComponent(id)),
@@ -110,6 +127,7 @@ async function main() {
     return toGas(e);
   }
   if (!notice) return toGas("Firestoreにまだないお知らせ");
+  }
 
   const current = JSON.parse((status && status.currentJson) || "{}");
   const checkedJson = (status && status.checkedJson) || "{}";
@@ -156,14 +174,17 @@ async function main() {
           bar = `<div class="fbar">すべての検索条件を表示しています <a href="#" id="ftoggle">通知の条件で絞り込む</a></div>`;
         }
       }
-      body = bar + (shown.length
-        ? R.renderVacancy_(shown)
-        : '<div class="hotel">通知の条件に合う検索条件はこのお知らせにありません。</div>') + R.rakutenCredit_();
+      if (notice.nowPage) shown = shown.filter(b => (b.hotels || []).length > 0);   // 空室のない条件は出さない
+      const none = notice.nowPage
+        ? (useFilter ? '<div class="hotel">通知の条件に合う空室は、今はありません。</div>' : '<div class="hotel">今は空室のある宿はありません。新しい空室が出たらお知らせします。</div>')
+        : '<div class="hotel">通知の条件に合う検索条件はこのお知らせにありません。</div>';
+      body = bar + (shown.length ? R.renderVacancy_(shown) : none) + R.rakutenCredit_();
     } else {
       body = notice.body ? `<div class="body">${R.linkify_(esc(notice.body))}</div>` : "";
     }
     app.innerHTML =
       `<h1>${esc(title)}</h1>` +
+      (notice.nowPage ? '<div class="date">定期検索で今空室のある宿をすべて表示しています</div>' : "") +
       (date ? `<div class="date">送信：${esc(date)}</div>` : "") +
       R.asOfBanner_(asOf, data ? R.latestChecked_(data) : "") + body;
     attachReserveConfirm();
