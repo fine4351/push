@@ -1,4 +1,5 @@
-// 更新日時: 2026-11-30 16:40 JST / バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
+// 更新日時: 2026-11-30 16:50 JST / バージョン: 2.6.0（メンテナンス中は「メンテナンス中」と表示し、登録・登録解除・条件の保存をできなくする）
+// 以前 バージョン: 2.5.1（通知の置き換え（tag）をやめた。通知は毎回1件ずつ出す）
 // 以前 バージョン: 2.5.0（ページを開いている間の通知にも目印（tag）を付け、古い通知を置き換える）
 // 以前 バージョン: 2.4.0（登録・解除・条件の保存で、GASの返事が3秒以上来ないときは「混み合っています」と表示する）
 // 以前 バージョン: 2.3.0（「最新のお知らせ」をまず Firestore から表示して速くした。GASの確認は後ろで行い、登録が無効ならリンクを消す。ニックネームはやめた）
@@ -53,6 +54,18 @@ async function postGas(body, quiet) {
 
 async function fetchToken() {
   return getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+}
+
+// メンテナンス中の表示。on のあいだ、登録・登録解除・条件の保存の画面を隠す（最新のお知らせは見られる）
+function applyMaint(on, msg) {
+  document.body.classList.toggle("maint", !!on);
+  if (on) $("maintMsg").textContent = msg || "ただいまメンテナンス中です。しばらくしてからお試しください。";
+}
+
+// GASがメンテナンス中と答えたら表示を切り替えて true
+function isMaintReply(r) {
+  if (r && r.error === "maintenance") { applyMaint(true, r.message); return true; }
+  return false;
 }
 
 function showRegistered(on) {
@@ -117,6 +130,7 @@ async function saveFilter() {
   try {
     const f = currentFilter();
     const r = await postGas({ action: "setFilter", token, filter: f });
+    if (isMaintReply(r)) return;
     if (!r.ok) { $("fSaved").textContent = "保存できませんでした（" + r.error + "）"; return; }
     localStorage.setItem("noticeFilter", JSON.stringify(r.filter || null));
     $("fSaved").textContent = r.filter ? "保存しました。この条件に合う空室だけ通知します。" : "保存しました。すべての空室を通知します。";
@@ -140,6 +154,7 @@ async function loadLatest(keepFilterBox) {
   if (!fast) show("latestBox", false);
   try {
     const r = await postGas({ action: "latest", token, device: deviceName }, true);
+    if (r.ok) applyMaint(r.maintenance, r.maintMsg);
     if (r.ok && !keepFilterBox) showFilter(r.options, r.filter);
     if (!r.ok || !r.id) { show("latestBox", false); return; }
     showLatest(r);
@@ -186,6 +201,7 @@ const Utilities = {
 // 表示できたら true。latestId がまだない（GASを入れ替えて最初の定期検索の前）などは false（GASの結果を待つ）
 async function showLatestFromFirestore() {
   const status = await fsGet("status/vacancy");
+  if (status) applyMaint(status.maintenance, status.maintMsg);
   if (!status || !status.latestId) return false;
   const notice = await fsGet("notices/" + encodeURIComponent(status.latestId));
   if (!notice) return false;
@@ -248,6 +264,7 @@ async function register() {
     const token = await fetchToken();
     const oldToken = localStorage.getItem("pushToken");
     const r = await postGas({ action: "register", code, token, oldToken, device: deviceName, source: "button" });
+    if (isMaintReply(r)) { setStatus(""); return; }
     if (!r.ok) {
       setStatus(r.error === "invalid_code"
         ? "招待コードが正しくないか、使えなくなっています。"
@@ -272,8 +289,11 @@ async function unregister() {
   $("btnUnregister").disabled = true;
   try {
     const token = localStorage.getItem("pushToken");
+    if (token) {
+      const r = await postGas({ action: "unregister", token });
+      if (isMaintReply(r)) return;   // メンテナンス中は何も消さない
+    }
     try { await deleteToken(messaging); } catch (e) { console.warn(e); }
-    if (token) await postGas({ action: "unregister", token });
     localStorage.removeItem("pushToken");
     localStorage.removeItem("pushCode");
     localStorage.removeItem("noticeFilter");
@@ -336,6 +356,8 @@ async function main() {
   $("btnFilter").addEventListener("click", saveFilter);
   $("fMax").addEventListener("input", () => { updateMaxText(); $("fSaved").textContent = ""; });
 
+  // 未登録の端末でもメンテナンス中がわかるように、Firestore の状態を先に見る（登録済みなら loadLatest でも見る）
+  fsGet("status/vacancy").then(s => { if (s) applyMaint(s.maintenance, s.maintMsg); }).catch(() => {});
   const registered = await refreshIfNeeded();
   showRegistered(registered);
   setStatus(registered ? "" : "DMで届いた招待コードを入力して「通知を受け取る」を押してください。");
