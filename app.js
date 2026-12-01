@@ -1,4 +1,5 @@
-// 更新日時: 2026-12-01 01:00 JST / バージョン: 2.10.0（「お知らせ」欄は掲載シートの内容（status/vacancy の postsJson・GASの posts）を最大3件出す）
+// 更新日時: 2026-12-01 13:30 JST / バージョン: 2.10.1（notice-render.js を v3.17.0 で読む）
+// 以前 バージョン: 2.10.0（「お知らせ」欄は掲載シートの内容（status/vacancy の postsJson・GASの posts）を最大3件出す）
 // 以前 バージョン: 2.9.0（「最新のお知らせ」を「お知らせ」にし、手で送った文章のお知らせ（タイトルと送信日時）だけを出す。空室の通知は出さない）
 // 以前 バージョン: 2.8.0（「今空いている宿を見る（N件）」を出す。Firestore の status/now から数え、notice.html?now=1 を開く。件数は通知の条件で絞り込む）
 // 以前 バージョン: 2.7.0（「通知を受け取る条件」を Firestore の選択肢と端末に保存した条件ですぐ出す。保存はGASのまま）
@@ -16,7 +17,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/fireba
 import { getMessaging, getToken, deleteToken, onMessage, isSupported }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging.js";
 import { firebaseConfig, VAPID_KEY, GAS_URL } from "./config.js";
-import { makeRenderer } from "./notice-render.js?v=3.11.0";
+import { makeRenderer } from "./notice-render.js?v=3.17.0";
 
 const $ = id => document.getElementById(id);
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
