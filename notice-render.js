@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.18.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.18.1 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
@@ -15,6 +15,7 @@ function renderVacancy_(data, nowData) {
   if (hl) nowData.forEach(b => { nowBy[b.name] = b; });
   let shownTotal = 0;
   let latest = '';
+  let latestMs = 0;
 
   // 宿1件の枠。isNew なら新着として目立たせる
   function card(h, block, t, now, isNew) {
@@ -72,7 +73,7 @@ function renderVacancy_(data, nowData) {
     const now = {};
     (current[block.name] || []).forEach(r => { now[String(r.hotelNo)] = r; });
     const t = checked[block.name] ? Utilities.formatDate(new Date(checked[block.name]), 'Asia/Tokyo', 'M/d HH:mm') : '';
-    if (t) latest = t;
+    if (t && new Date(checked[block.name]).getTime() >= latestMs) { latestMs = new Date(checked[block.name]).getTime(); latest = t; }   // 最後に処理した条件ではなく、いちばん新しい時刻
     const mine = fromNotice ? (block.hotels || []) : [];
     const visible = mine.filter(h => !t || now[String(h.hotelNo)]);   // 売り切れは除く
     const sold = mine.filter(h => t && !now[String(h.hotelNo)]);

@@ -1,4 +1,5 @@
-// 更新日時: 2026-12-01 17:30 JST / バージョン: 3.7.0（空室のない検索条件も灰色の「空室なし」の枠で出す（今空いている宿のページも）。notice-render.js v3.18.0 を読む）
+// 更新日時: 2026-12-02 08:00 JST / バージョン: 3.7.1（notice-render.js v3.18.1 を読む）
+// 以前 更新日時: 2026-12-01 17:30 JST / バージョン: 3.7.0（空室のない検索条件も灰色の「空室なし」の枠で出す（今空いている宿のページも）。notice-render.js v3.18.0 を読む）
 // 以前 バージョン: 3.6.0（空室のお知らせでは、今空いている宿（status/now）もあわせて出し、このお知らせの新着をハイライトする）
 // 以前 バージョン: 3.5.0（notice.html?now=1 で「今空いている宿」（Firestore の status/now）を一覧表示する）
 // 以前 バージョン: 3.4.0（notice-render.js を ?v= 付きで読む）
@@ -9,7 +10,7 @@
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
 // 見つからない・読めないときは、今までどおり GAS のお知らせページへ転送する
 import { firebaseConfig, GAS_URL } from "./config.js";
-import { makeRenderer } from "./notice-render.js?v=3.18.0";
+import { makeRenderer } from "./notice-render.js?v=3.18.1";
 
 const id = new URLSearchParams(location.search).get("id") || "";
 const nowMode = !id && new URLSearchParams(location.search).get("now") === "1";   // 今空いている宿
