@@ -1,4 +1,5 @@
-// 更新日時: 2026-12-01 13:30 JST / バージョン: 3.6.0（空室のお知らせでは、今空いている宿（status/now）もあわせて出し、このお知らせの新着をハイライトする）
+// 更新日時: 2026-12-01 17:30 JST / バージョン: 3.7.0（空室のない検索条件も灰色の「空室なし」の枠で出す（今空いている宿のページも）。notice-render.js v3.18.0 を読む）
+// 以前 バージョン: 3.6.0（空室のお知らせでは、今空いている宿（status/now）もあわせて出し、このお知らせの新着をハイライトする）
 // 以前 バージョン: 3.5.0（notice.html?now=1 で「今空いている宿」（Firestore の status/now）を一覧表示する）
 // 以前 バージョン: 3.4.0（notice-render.js を ?v= 付きで読む）
 // 以前 更新日時: 2026-11-30 09:50 JST / バージョン: 3.3.0（ページを開いたことをGASに知らせる（既読の記録）。同じお知らせは端末ごとに最初の1回だけ）
@@ -8,7 +9,7 @@
 //   status/vacancy  … 最新の空室状況と確認時刻（定期検索のたびにGASが書き込む）
 // 見つからない・読めないときは、今までどおり GAS のお知らせページへ転送する
 import { firebaseConfig, GAS_URL } from "./config.js";
-import { makeRenderer } from "./notice-render.js?v=3.17.0";
+import { makeRenderer } from "./notice-render.js?v=3.18.0";
 
 const id = new URLSearchParams(location.search).get("id") || "";
 const nowMode = !id && new URLSearchParams(location.search).get("now") === "1";   // 今空いている宿
@@ -183,18 +184,26 @@ async function main() {
           bar = `<div class="fbar">すべての検索条件を表示しています <a href="#" id="ftoggle">通知の条件で絞り込む</a></div>`;
         }
       }
-      if (notice.nowPage) shown = shown.filter(b => (b.hotels || []).length > 0);   // 空室のない条件は出さない
-      const none = notice.nowPage
-        ? (useFilter ? '<div class="hotel">通知の条件に合う空室は、今はありません。</div>' : '<div class="hotel">今は空室のある宿はありません。新しい空室が出たらお知らせします。</div>')
-        : '<div class="hotel">通知の条件に合う検索条件はこのお知らせにありません。</div>';
-      const any = shown.length || (shownNow && shownNow.some(b => (b.hotels || []).length > 0));
-      body = bar + (any ? (shownNow ? R.renderVacancy_(shown, shownNow) : R.renderVacancy_(shown)) : none) + R.rakutenCredit_();
+      const hasHotel = d => (d || []).some(b => (b.hotels || []).length > 0);
+      if (notice.nowPage) {
+        // 今空いている宿：空室のない条件も灰色の「空室なし」の枠で出す（日付順）
+        const none = useFilter ? '<div class="hotel">通知の条件に合う空室は、今はありません。</div>'
+          : '<div class="hotel">今は空室のある宿はありません。新しい空室が出たらお知らせします。</div>';
+        let list = shown.length ? R.renderVacancy_(shown) : "";
+        // 1件も空室がないときは、お知らせ用の「売り切れになりました」の一文をこのページ用の文に差し替える
+        if (!hasHotel(shown)) list = none + list.replace(/^<div class="hotel">[^<]*<\/div>/, "");
+        body = bar + list + R.rakutenCredit_();
+      } else {
+        const none = '<div class="hotel">通知の条件に合う検索条件はこのお知らせにありません。</div>';
+        const any = shown.length || (shownNow && shownNow.length);
+        body = bar + (any ? (shownNow ? R.renderVacancy_(shown, shownNow) : R.renderVacancy_(shown)) : none) + R.rakutenCredit_();
+      }
     } else {
       body = notice.body ? `<div class="body">${R.linkify_(esc(notice.body))}</div>` : "";
     }
     app.innerHTML =
       `<h1>${esc(title)}</h1>` +
-      (notice.nowPage ? '<div class="date">定期検索で今空室のある宿をすべて表示しています</div>' : "") +
+      (notice.nowPage ? '<div class="date">検索条件ごとに、今の空室を表示しています</div>' : "") +
       (date ? `<div class="date">送信：${esc(date)}</div>` : "") +
       R.asOfBanner_(asOf, data ? R.latestChecked_(data) : "") + body;
     attachReserveConfirm();

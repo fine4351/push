@@ -1,4 +1,4 @@
-// お知らせページの表示部分（プッシュ通知管理 GAS v3.17.0 の関数をそのまま流用。自動生成なので直接編集しない）
+// お知らせページの表示部分（プッシュ通知管理 GAS v3.18.0 の関数をそのまま流用。自動生成なので直接編集しない）
 // GAS専用の関数（シート・プロパティ・日付書式）は notice.js が用意する env に置き換えている
 export function makeRenderer(env) {
   const { readVacancy_, vacancySheet_, getProp_, Utilities, venues_ } = env;
@@ -6,7 +6,7 @@ function renderVacancy_(data, nowData) {
   // nowData（「今空いている宿」の内容データ）を渡すと、新着ハイライト表示にする：
   //  ・条件ごとに、このお知らせの新着の宿を上に目立たせて出し（NEW）、売り切れた新着は灰色で残す
   //  ・その下に「ほかの空室（前から空いている宿）」として、今空いているほかの宿も出す（開いたまま）
-  //  ・このお知らせにない条件でも、今空室があれば後ろに出す
+  //  ・このお知らせにない条件も、日付順の位置に出す（空室がなければ灰色の「空室なし」の枠）
   // 渡さなければ、これまでどおりお知らせの宿だけ（売り切れは除く）を出す（GASのお知らせページ・「今空いている宿」ページ）
   const current = readVacancy_(vacancySheet_());
   const checked = JSON.parse(getProp_('VACANCY_CHECKED') || '{}');
@@ -119,12 +119,15 @@ function renderVacancy_(data, nowData) {
       '</div>';
   }
 
-  let blocks = data.slice().sort(blockOrder_).map(b => cond(b, true)).join('');
-  if (hl) {
-    // このお知らせにない条件でも、今空室があれば後ろに出す
+  let blocks;
+  if (!hl) blocks = data.slice().sort(blockOrder_).map(b => cond(b, true)).join('');
+  else {
+    // このお知らせの条件と、今の検索条件（空室のない条件も）をまとめて、日付・人数・泊数の順に並べる
+    //  空室のない条件は、灰色の「空室なし」の枠になる
     const inNotice = new Set(data.map(b => b.name));
-    blocks += nowData.filter(b => !inNotice.has(b.name) && (b.hotels || []).length > 0)
-      .slice().sort(blockOrder_).map(b => cond(b, false)).join('');
+    const list = data.map(b => ({ b: b, fromNotice: true }))
+      .concat(nowData.filter(b => !inNotice.has(b.name)).map(b => ({ b: b, fromNotice: false })));
+    blocks = list.sort((x, y) => blockOrder_(x.b, y.b)).map(x => cond(x.b, x.fromNotice)).join('');
   }
 
   const allGone = shownTotal === 0
